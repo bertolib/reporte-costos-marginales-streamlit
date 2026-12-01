@@ -84,8 +84,9 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
         st.caption("Unidades diferentes: las distancias y cruces entre las líneas no representan diferencias de costo.")
     else:
         base = pd.Timestamp(figure.layout.meta["base_month"])
-        st.caption(f"Base común: {_format_month_title(base).lower()} = 100. "
-                   "150 equivale a un alza de 50 % respecto a la base de cada serie.")
+        st.caption(f"Mes base: {_format_month_title(base).lower()}. El precio inicial de cada serie se representa como 100. "
+                   "Ejemplo: si un precio parte en 5 y sube a 10, su índice pasa de 100 a 200 (+100 %). "
+                   "El índice compara cambios porcentuales, no precios en dólares.")
     st.plotly_chart(figure, width="stretch")
     st.caption(f"Promedios mensuales de los datos disponibles; los meses incompletos son parciales. "
                f"Fuente de carbón: [Investing.com]({COAL_SOURCE}).")
