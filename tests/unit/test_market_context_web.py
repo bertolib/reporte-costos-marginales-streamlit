@@ -80,8 +80,16 @@ app.run_app()
     assert not at.error
     assert len(at.get("plotly_chart")) == 4
     assert any("Datos de generación disponibles hasta" in item.value for item in at.caption)
+    assert at.selectbox(key="context_generation_period").value == "Histórico"
+    assert not any(w.key == "context_energy_types" for w in at.multiselect)
+    at.radio(key="context_generation_grouping").set_value("Subtipo").run()
+    assert not any(w.key == "context_generation_types" for w in at.multiselect)
     at.multiselect(key="context_energy_types").set_value(["Solar"])
-    at.date_input(key="context_generation_period").set_value((date(2026, 1, 1), date(2026, 2, 1))).run()
+    at.selectbox(key="context_generation_period").set_value("Personalizado").run()
+    assert at.date_input(key="context_generation_start").proto.format == "DD/MM/YYYY"
+    assert at.date_input(key="context_generation_end").proto.format == "DD/MM/YYYY"
+    at.date_input(key="context_generation_start").set_value(date(2026, 1, 1))
+    at.date_input(key="context_generation_end").set_value(date(2026, 2, 1)).run()
     assert not at.exception
     chart = json.loads(at.get("plotly_chart")[0].proto.spec)
     assert [trace["name"] for trace in chart["data"]] == ["Solar"]
@@ -91,21 +99,27 @@ app.run_app()
     names = [trace["name"] for trace in evolution["data"]]
     assert "Real oct-26" in names
     assert "Real nov-26" in names
+    at.radio(key="context_generation_grouping").set_value("Tipo").run()
     at.multiselect(key="context_generation_types").set_value(["BESS"]).run()
     assert not at.exception
-    assert at.multiselect(key="context_energy_types").value == ["Inyección", "Retiro"]
+    assert not any(w.key == "context_energy_types" for w in at.multiselect)
     generation_chart = json.loads(at.get("plotly_chart")[0].proto.spec)
-    assert [trace["name"] for trace in generation_chart["data"]] == [
-        "Inyección BESS (descarga)", "Retiro BESS (carga)"]
+    assert [trace["name"] for trace in generation_chart["data"]] == ["BESS"]
     at.multiselect(key="context_generation_types").set_value(["Hidroeléctricas"]).run()
     assert not at.exception
-    assert at.multiselect(key="context_energy_types").value == ["Embalse", "Pasada"]
+    generation_chart = json.loads(at.get("plotly_chart")[0].proto.spec)
+    assert [trace["name"] for trace in generation_chart["data"]] == ["Hidroeléctricas"]
     at.multiselect(key="context_generation_types").set_value([]).run()
     assert not at.exception
     assert any("No hay datos para los filtros seleccionados" in warning.value for warning in at.warning)
     at.multiselect(key="context_generation_types").set_value(["Solar"]).run()
     assert not at.exception
-    assert at.multiselect(key="context_energy_types").value == ["Solar"]
+    at.selectbox(key="context_generation_period").set_value("Noviembre 2026").run()
+    assert any("Rango: 01/11/2026 a 30/11/2026" in c.value for c in at.caption)
+    at.selectbox(key="context_generation_period").set_value("Ultimos 7 dias").run()
+    assert any("Rango: 23/11/2026 a 30/11/2026" in c.value for c in at.caption)
+    at.selectbox(key="context_generation_period").set_value("Histórico").run()
+    assert any("Rango: 01/05/2024 a 30/11/2026" in c.value for c in at.caption)
 
 
 def test_validation_mode_uses_temporary_destination_and_does_not_publish(monkeypatch):

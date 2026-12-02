@@ -10,6 +10,7 @@ from src.infrastructure.repositories.market_context_repository import MarketCont
 from src.infrastructure.repositories.coal_price_repository import COAL_SOURCE, CoalPriceRepository
 from src.presentation.components.charts import daily_cmg_history_chart, monthly_cmg_coal_chart
 from src.presentation.components.layout import render_kpi_grid
+from src.presentation.components.filters import _build_period_options
 from src.presentation.pages.temporal_comparison import _generation_chart
 
 
@@ -140,27 +141,23 @@ def _render_generation_section(generation: pd.DataFrame) -> None:
     latest_date = generation["date"].max()
     st.caption(f"Datos de generación disponibles hasta el {latest_date.strftime('%d-%m-%Y')}.")
 
-    start_date, end_date = _render_generation_period_filter(generation)
+    period = _render_generation_period_filter(generation)
+    if period is None:
+        return
+    start_date, end_date = period
+    grouping = st.radio("Mostrar por", ["Tipo", "Subtipo"], horizontal=True, key="context_generation_grouping")
     available_energy = [energy for energy in ENERGY_COLUMNS if energy in generation["energy_type"].unique()]
-    available_types = [name for name, subtypes in GENERATION_TYPES.items() if set(subtypes).intersection(available_energy)]
-    selected_types = st.multiselect("Tipo", available_types, default=available_types, key="context_generation_types")
-    allowed_energy = {energy for name in selected_types for energy in GENERATION_TYPES[name]}
-    available_energy = [energy for energy in available_energy if energy in allowed_energy]
-    types_changed = st.session_state.get("_context_previous_generation_types") != selected_types
-    if "context_energy_types" in st.session_state:
-        previous_selection = st.session_state["context_energy_types"]
-        valid_selection = [energy for energy in previous_selection if energy in available_energy]
-        if types_changed and not valid_selection:
-            valid_selection = available_energy
-        st.session_state["context_energy_types"] = valid_selection
-    st.session_state["_context_previous_generation_types"] = selected_types
-    selected_energy = st.multiselect(
-        "Subtipo",
-        available_energy,
-        default=available_energy,
-        format_func=energy_label,
-        key="context_energy_types",
-    )
+    if grouping == "Tipo":
+        available_types = [name for name, subtypes in GENERATION_TYPES.items() if set(subtypes).intersection(available_energy)]
+        selected_types = st.multiselect("Tipo", available_types, default=available_types, key="context_generation_types")
+        selected_energy = [energy for name in selected_types for energy in GENERATION_TYPES[name]]
+        if "BESS" in selected_types:
+            st.caption("BESS muestra el saldo neto: inyección (descarga) menos retiro (carga).")
+    else:
+        selected_energy = st.multiselect(
+            "Subtipo", available_energy, default=available_energy,
+            format_func=energy_label, key="context_energy_types",
+        )
 
     filtered = generation[
         (generation["date"] >= pd.Timestamp(start_date))
@@ -172,22 +169,27 @@ def _render_generation_section(generation: pd.DataFrame) -> None:
         st.warning("No hay datos para los filtros seleccionados.")
         return
 
-    st.plotly_chart(_generation_chart(filtered), width="stretch")
+    st.plotly_chart(_generation_chart(filtered, group_by=grouping), width="stretch")
 
 
-def _render_generation_period_filter(generation: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp]:
+def _render_generation_period_filter(generation: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp] | None:
     min_date = generation["date"].min().date()
     max_date = generation["date"].max().date()
-    selected_period = st.date_input(
-        "Periodo",
-        value=(min_date, max_date),
-        min_value=min_date,
-        max_value=max_date,
-        key="context_generation_period",
-    )
-    if isinstance(selected_period, tuple) and len(selected_period) == 2:
-        return pd.Timestamp(selected_period[0]), pd.Timestamp(selected_period[1])
-    return pd.Timestamp(min_date), pd.Timestamp(max_date)
+    options = {"Histórico": (pd.Timestamp(min_date), pd.Timestamp(max_date)),
+               **_build_period_options(generation[["date"]].rename(columns={"date": "timestamp"}))}
+    selected = st.selectbox("Periodo", list(options), key="context_generation_period")
+    if selected == "Personalizado":
+        start = st.date_input("Desde", value=min_date, min_value=min_date, max_value=max_date,
+                              format="DD/MM/YYYY", key="context_generation_start")
+        end = st.date_input("Hasta", value=max_date, min_value=min_date, max_value=max_date,
+                            format="DD/MM/YYYY", key="context_generation_end")
+        if start > end:
+            st.error("Periodo invalido: la fecha Desde no puede ser posterior a la fecha Hasta.")
+            return None
+        return pd.Timestamp(start), pd.Timestamp(end)
+    start, end = options[selected]
+    st.caption(f"Rango: {start:%d/%m/%Y} a {end:%d/%m/%Y}")
+    return start, end
 
 
 def _format_projection_table(projections: pd.DataFrame) -> pd.DataFrame:

@@ -3,12 +3,23 @@ import pytest
 
 from scripts.update_generation import merge_generation, read_generation
 from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GENERATION_TYPES
+from src.presentation.pages.temporal_comparison import _generation_chart
 
 
 def test_generation_hierarchy_covers_every_subtype_once():
     subtypes = [subtype for items in GENERATION_TYPES.values() for subtype in items]
     assert set(subtypes) == set(ENERGY_COLUMNS)
     assert len(subtypes) == len(set(subtypes))
+
+
+def test_type_chart_sums_subtypes_and_preserves_bess_charge_sign():
+    data = pd.DataFrame({"date": pd.to_datetime(["2026-01-01"] * 4),
+                         "energy_type": ["Embalse", "Pasada", "Inyección", "Retiro"],
+                         "generation_mwh": [100., 200., 80., -100.]})
+    figure = _generation_chart(data, group_by="Tipo")
+    values = {trace.name: list(trace.y) for trace in figure.data}
+    assert values == {"BESS": [-20.], "Hidroeléctricas": [300.]}
+    assert data.energy_type.tolist() == ["Embalse", "Pasada", "Inyección", "Retiro"]
 
 
 def source_csv(path, duplicate=False):
