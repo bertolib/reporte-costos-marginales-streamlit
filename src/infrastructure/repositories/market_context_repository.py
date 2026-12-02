@@ -10,6 +10,7 @@ import pandas as pd
 from config.settings import DEFAULT_EXCEL_PATH, GENERATION_EXCEL_PATH, PROJECT_ROOT, get_setting
 from src.infrastructure.repositories.excel_market_repository import ExcelMarketRepository
 from src.infrastructure.repositories.generation_repository import GenerationRepository
+from src.infrastructure.repositories.cen_projection_repository import PROJECTION_WORKBOOK, load_cen_projection_workbook
 
 
 CONTEXT_DIR = PROJECT_ROOT / "database" / "market_context"
@@ -32,7 +33,8 @@ class MarketContextData:
 class MarketContextRepository:
     def __init__(self, mode: str | None = None, context_dir: Path = CONTEXT_DIR,
                  market_path: Path = DEFAULT_EXCEL_PATH,
-                 generation_path: Path = GENERATION_EXCEL_PATH) -> None:
+                 generation_path: Path = GENERATION_EXCEL_PATH,
+                 projection_path: Path = PROJECTION_WORKBOOK) -> None:
         mode = mode or str(get_setting("CONTEXT_DATA_SOURCE", "auto")).lower()
         if mode not in {"auto", "excel", "published"}:
             raise ValueError("CONTEXT_DATA_SOURCE debe ser auto, excel o published.")
@@ -40,10 +42,13 @@ class MarketContextRepository:
         self.context_dir = context_dir
         self.market_path = market_path
         self.generation_path = generation_path
+        self.projection_path = projection_path
 
     def cache_token(self) -> str:
         paths = ([self.market_path, self.generation_path] if self.mode == "excel" else
                  [self.context_dir / "metadata.json", *[self.context_dir / name for name in CONTEXT_FILES.values()]])
+        if self.mode == "excel" and self.projection_path.exists():
+            paths.append(self.projection_path)
         return self.mode + ":" + ":".join(f"{path}:{path.stat().st_mtime_ns}" for path in paths)
 
     def load(self) -> MarketContextData:
@@ -51,7 +56,8 @@ class MarketContextRepository:
             market = ExcelMarketRepository(self.market_path)
             return MarketContextData(
                 GenerationRepository(self.generation_path).load_daily_generation(),
-                market.load_daily_market_context(), market.load_cen_projections(),
+                market.load_daily_market_context(),
+                load_cen_projection_workbook(self.projection_path) if self.projection_path.exists() else market.load_cen_projections(),
                 "Excel locales",
             )
         manifest = json.loads((self.context_dir / "metadata.json").read_text(encoding="utf-8"))

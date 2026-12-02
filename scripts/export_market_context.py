@@ -42,7 +42,8 @@ def validate_context(datasets: dict[str, pd.DataFrame]) -> None:
 
 def export_context(destination: Path = CONTEXT_DIR) -> dict:
     print("Leyendo tablas de contexto desde los Excel locales...", flush=True)
-    context = MarketContextRepository(mode="excel").load()
+    repository = MarketContextRepository(mode="excel")
+    context = repository.load()
     datasets = {key: getattr(context, key).reset_index(drop=True) for key in CONTEXT_FILES}
     for key, text_columns in {"generation": ["date", "energy_type"],
                               "daily_context": ["date"],
@@ -52,8 +53,11 @@ def export_context(destination: Path = CONTEXT_DIR) -> dict:
     validate_context(datasets)
     manifest = {"schema_version": 1, "exported_at": datetime.now(timezone.utc).isoformat(),
                 "sources": {}, "datasets": {}}
-    for path in (MarketContextRepository(mode="excel").market_path,
-                 MarketContextRepository(mode="excel").generation_path):
+    source_paths = [repository.market_path, repository.generation_path]
+    projection_path = getattr(repository, "projection_path", None)
+    if projection_path is not None and projection_path.exists():
+        source_paths.append(projection_path)
+    for path in source_paths:
         manifest["sources"][path.name] = {
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             "modified_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),

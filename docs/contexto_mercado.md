@@ -106,7 +106,7 @@ reporte (Supabase o su respaldo) desde el primer mes disponible, enero de 2025.
 El tramo anterior conserva la fuente historica del Excel y queda identificado
 como tal. No se sustituyen meses faltantes del reporte por valores viejos del Excel.
 El grafico muestra un solo
-eje con promedios mensuales: CMg en azul y carbon en amarillo discontinuo.
+eje con promedios mensuales: CMg en rojo y carbon en amarillo discontinuo.
 Por defecto conserva los valores originales, con las unidades en la leyenda
 y un aviso de que las distancias entre series no representan diferencias de costo.
 El selector tambien permite ver indices base 100, tomando el primer mes comun
@@ -146,3 +146,24 @@ superpuestas (34 coincidentes y 10 revisadas), mas 180 sesiones nuevas.
 La matriz CEN mantiene la misma lectura de la version local: las ultimas 19
 filas bajo la cabecera localizada en la hoja ` CMg Diario`. Si cambia la
 estructura del Excel, revise el lector antes de publicar otra exportacion.
+
+
+## Actualizar solamente las proyecciones CEN
+
+La tabla, las tarjetas y el grafico de evolucion usan la matriz del archivo
+`data_cme/proyeccion/proyecciones.xlsx`, hoja `proyeccion`, con cabecera
+`mes/mes`. Las filas identifican el mes de emision y las columnas, el mes objetivo.
+Se conservan los valores completos y las celdas vacias; el encabezado `jul-272`
+del archivo recibido se interpreta como `jul-27` sin modificar el Excel.
+
+```powershell
+python scripts/update_cen_projections.py --solo-validar
+python scripts/update_cen_projections.py --publicar
+```
+
+El segundo comando requiere `main` limpio y sincronizado. Guarda respaldo y
+publica solo `projections.csv.gz` y el manifiesto de contexto; no actualiza
+Supabase, generacion, carbon ni CMg diario. Streamlit lee el CSV publicado,
+sin necesitar el Excel en la nube. En modo Excel local y en la exportacion
+completa de contexto, el nuevo archivo tiene prioridad sobre la antigua
+matriz del libro general si esta disponible.

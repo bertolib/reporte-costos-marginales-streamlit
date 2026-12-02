@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "exported_at": "2026-11-13T12:10:09.572327+00:00",
+  "exported_at": "2026-12-02T13:16:02.537435+00:00",
   "sources": {
     "CM acumulado 2025-2026.xlsx": {
       "sha256": "dc5bc07fe97ba80be8cacbfe4661c16dfd0949f1ea65c490c763b6708b970bb5",
@@ -9,6 +9,10 @@
     "Generación por tipo de tecnologia.xlsx": {
       "sha256": "90500b5cb49ca130f44f948a64350ab95787959eea2c275d0b7fc9a7de866a05",
       "modified_at": "2026-03-05T19:58:10.453091+00:00"
+    },
+    "proyecciones.xlsx": {
+      "sha256": "15d1c2d5ccb0916bcf4ee8c5ed42f5accb3875484a9d7a40c7bb77825b22b6da",
+      "modified_at": "2026-12-02T13:10:29.824090+00:00"
     }
   },
   "datasets": {
@@ -27,9 +31,9 @@
       "date_max": "2027-08-27"
     },
     "projections": {
-      "rows": 14,
-      "sha256": "755ccf7fcbce98c51149d34357519f76124f927944c6adf4b820cf063415c9d2",
-      "bytes": 1118
+      "rows": 16,
+      "sha256": "692ddbacab446cf1d8464f621e57708b8d480367b8ec2855df5454d7f1a866b8",
+      "bytes": 1270
     }
   }
 }
