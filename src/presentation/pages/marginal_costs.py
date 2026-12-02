@@ -101,8 +101,10 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
                    f"hasta {_format_month_label(start_month + pd.DateOffset(months=6))}. "
                    "La ventana comienza en el mes del último CMg definitivo disponible y abarca seis meses más.")
     if live_from is not None:
-        st.caption(f"CMg diario y promedio mensual de Mejillones 110 en USD/MWh desde {_format_month_title(live_from).lower()}. "
-                   "Histórico anterior: Excel de contexto. El promedio del último mes es parcial si faltan días.")
+        latest_daily = _latest_date(current_daily, "daily_cmg")
+        if latest_daily is not None:
+            st.caption("CMg diario y promedio mensual de Mejillones 110 en USD/MWh. "
+                       f"El promedio del último mes es hasta {latest_daily:%d-%m-%y}.")
     st.plotly_chart(daily_cmg_history_chart(current_daily), width="stretch")
 
     st.subheader("Proyecciones CEN")
