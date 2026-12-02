@@ -10,6 +10,7 @@ from src.infrastructure.repositories.market_context_repository import MarketCont
 from src.infrastructure.repositories.coal_price_repository import COAL_SOURCE, CoalPriceRepository
 from src.presentation.components.charts import daily_cmg_history_chart, monthly_cmg_coal_chart
 from src.presentation.components.layout import render_kpi_grid
+from src.presentation.components.filters import MONTH_NAMES
 from src.presentation.pages.temporal_comparison import _generation_chart
 
 
@@ -180,7 +181,7 @@ def _build_generation_period_options(generation: pd.DataFrame) -> dict[str, tupl
     options = {"Histórico": (start, end)}
     for offset in range(3):
         month_start = month - pd.DateOffset(months=offset)
-        label = "Mes actual" if offset == 0 else f"Mes actual - {offset}"
+        label = MONTH_NAMES[month_start.month]
         options[label] = (month_start, min(month_start + pd.offsets.MonthEnd(0), end))
     options["Últimos 30 días"] = (max(start, end - pd.Timedelta(days=29)), end)
     options["Últimos 7 días"] = (max(start, end - pd.Timedelta(days=6)), end)

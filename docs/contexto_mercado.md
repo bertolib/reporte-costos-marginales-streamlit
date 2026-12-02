@@ -225,7 +225,7 @@ subtipo adicional; las filas Solar/Eolicas/Geotermica con guion se clasifican
 por su Tipo, no en la categoria residual del historico.
 
 El periodo inicial es Historico (todos los datos). El orden de opciones es:
-Historico, Mes actual, Mes actual - 1, Mes actual - 2, Ultimos 30 dias,
+Historico, nombre del ultimo mes disponible, nombre de los dos meses anteriores, Ultimos 30 dias,
 Ultimos 7 dias, Personalizado y Todo AAAA por cada ano disponible (descendente).
 Mes actual corresponde al mes de la ultima fecha de generacion disponible,
 no al calendario. Los ultimos 30/7 dias incluyen exactamente 30/7 dias

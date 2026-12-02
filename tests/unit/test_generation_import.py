@@ -26,9 +26,9 @@ def test_type_chart_sums_subtypes_and_preserves_bess_charge_sign():
 def test_generation_periods_follow_latest_data_across_year_boundary():
     data = pd.DataFrame({"date": pd.to_datetime(["2024-05-01", "2025-11-01", "2026-01-22"])})
     options = _build_generation_period_options(data)
-    assert options["Mes actual"] == (pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-22"))
-    assert options["Mes actual - 1"] == (pd.Timestamp("2025-12-01"), pd.Timestamp("2025-12-31"))
-    assert options["Mes actual - 2"] == (pd.Timestamp("2025-11-01"), pd.Timestamp("2025-11-30"))
+    assert options["Enero"] == (pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-22"))
+    assert options["Diciembre"] == (pd.Timestamp("2025-12-01"), pd.Timestamp("2025-12-31"))
+    assert options["Noviembre"] == (pd.Timestamp("2025-11-01"), pd.Timestamp("2025-11-30"))
     for label, count in [("Últimos 30 días", 30), ("Últimos 7 días", 7)]:
         start, end = options[label]
         assert (end - start).days + 1 == count

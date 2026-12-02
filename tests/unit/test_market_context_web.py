@@ -82,7 +82,7 @@ app.run_app()
     assert any("Datos de generación disponibles hasta" in item.value for item in at.caption)
     assert at.selectbox(key="context_generation_period").value == "Histórico"
     assert at.selectbox(key="context_generation_period").options == [
-        "Histórico", "Mes actual", "Mes actual - 1", "Mes actual - 2",
+        "Histórico", "Noviembre", "Octubre", "Septiembre",
         "Últimos 30 días", "Últimos 7 días", "Personalizado", "Todo 2026", "Todo 2025", "Todo 2024"]
     assert "Sin clasificar" not in at.multiselect(key="context_generation_types").options
     assert not any(w.key == "context_energy_types" for w in at.multiselect)
@@ -119,7 +119,7 @@ app.run_app()
     assert any("No hay datos para los filtros seleccionados" in warning.value for warning in at.warning)
     at.multiselect(key="context_generation_types").set_value(["Solar"]).run()
     assert not at.exception
-    at.selectbox(key="context_generation_period").set_value("Mes actual").run()
+    at.selectbox(key="context_generation_period").set_value("Noviembre").run()
     assert any("Rango: 01/11/2026 a 30/11/2026" in c.value for c in at.caption)
     at.selectbox(key="context_generation_period").set_value("Últimos 7 días").run()
     assert any("Rango: 24/11/2026 a 30/11/2026" in c.value for c in at.caption)
