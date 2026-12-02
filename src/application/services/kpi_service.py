@@ -13,7 +13,7 @@ class ExecutiveKpis:
     max_cost: float
     min_cost: float
     weekly_variation_pct: float | None
-    monthly_variation_pct: float | None
+    period_variation_pct: float | None
     annual_variation_pct: float | None
     observations: int
     last_timestamp: pd.Timestamp | None
@@ -41,10 +41,10 @@ class KpiService:
             (observations["timestamp"].dt.year == latest.year)
             & (observations["timestamp"].dt.month == latest.month)
         ]
-        previous_month_date = latest - pd.DateOffset(months=1)
-        previous_month = observations[
-            (observations["timestamp"].dt.year == previous_month_date.year)
-            & (observations["timestamp"].dt.month == previous_month_date.month)
+        earliest = observations["timestamp"].min()
+        first_month = observations[
+            (observations["timestamp"].dt.year == earliest.year)
+            & (observations["timestamp"].dt.month == earliest.month)
         ]
 
         previous_year = observations[
@@ -57,7 +57,8 @@ class KpiService:
             max_cost=round(float(observations["value"].max()), 2),
             min_cost=round(float(observations["value"].min()), 2),
             weekly_variation_pct=self._variation(current_week["value"].mean(), previous_week["value"].mean()),
-            monthly_variation_pct=self._variation(current_month["value"].mean(), previous_month["value"].mean()),
+            period_variation_pct=(self._variation(current_month["value"].mean(), first_month["value"].mean())
+                                  if earliest.to_period("M") != latest.to_period("M") else None),
             annual_variation_pct=self._variation(current_month["value"].mean(), previous_year["value"].mean()),
             observations=int(observations.shape[0]),
             last_timestamp=latest,

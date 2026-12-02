@@ -41,7 +41,7 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
             ("Maximo", f"{kpis.max_cost:,.2f}", unit),
             ("Minimo", f"{kpis.min_cost:,.2f}", unit),
             ("Var. semanal", format_delta(kpis.weekly_variation_pct), None),
-            _monthly_variation_kpi(filtered, kpis.monthly_variation_pct),
+            _period_variation_kpi(filtered, kpis.period_variation_pct),
             ("Registros", f"{kpis.observations:,}", None),
         ]
     )
@@ -89,21 +89,30 @@ def _period_end(filtered: pd.DataFrame) -> pd.Timestamp | None:
     return filtered["timestamp"].max()
 
 
-def _monthly_variation_label(filtered: pd.DataFrame) -> str:
+def _period_variation_label(filtered: pd.DataFrame) -> str:
     if filtered.empty:
-        return "Var. mensual"
+        return "Var. del período"
     current_month = filtered["timestamp"].max().to_period("M").to_timestamp()
-    previous_month = current_month - pd.DateOffset(months=1)
-    return f"Var. mensual ({_month_label(current_month)} vs {_month_label(previous_month)})"
+    first_month = filtered["timestamp"].min().to_period("M").to_timestamp()
+    if first_month == current_month:
+        return "Var. del período"
+    return f"Var. del período ({_month_label(current_month)} vs {_month_label(first_month)})"
 
 
-def _monthly_variation_kpi(
+def _period_variation_kpi(
     filtered: pd.DataFrame,
-    monthly_variation_pct: float | None,
+    period_variation_pct: float | None,
 ) -> tuple[str, str, str | None]:
-    if monthly_variation_pct is None:
-        return ("Var. mensual", "", "No aplica al periodo. Comparacion entre meses.")
-    return (_monthly_variation_label(filtered), format_delta(monthly_variation_pct), None)
+    label = _period_variation_label(filtered)
+    if period_variation_pct is None:
+        if filtered.empty:
+            reason = "Sin datos para el período seleccionado."
+        elif filtered["timestamp"].min().to_period("M") == filtered["timestamp"].max().to_period("M"):
+            reason = "Se requieren datos de al menos dos meses."
+        else:
+            reason = "No calculable: promedio inicial cero o sin información."
+        return (label, "", reason)
+    return (label, format_delta(period_variation_pct), None)
 
 
 def _month_label(month: pd.Timestamp) -> str:
