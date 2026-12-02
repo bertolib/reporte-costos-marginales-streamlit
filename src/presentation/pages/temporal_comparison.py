@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from config.settings import GENERATION_EXCEL_PATH
-from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GenerationRepository
+from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GenerationRepository, energy_label
 
 
 @st.cache_data(show_spinner="Leyendo generacion por tipo de tecnologia...")
@@ -98,7 +98,7 @@ def _generation_chart(generation: pd.DataFrame) -> go.Figure:
             go.Scatter(
                 x=energy_data["date"],
                 y=energy_data["generation_mwh"],
-                name=energy_type,
+                name=energy_label(energy_type),
                 mode="lines",
                 line=dict(width=2, color=style.get("color"), dash=style.get("dash")),
             )

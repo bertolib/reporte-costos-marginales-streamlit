@@ -27,6 +27,29 @@ ENERGY_COLUMNS = [
     "GLP",
 ]
 
+# Original download hierarchy, also applicable to the older pivoted history.
+GENERATION_TYPES = {
+    "BESS": ["Inyección", "Retiro"],
+    "Eólicas": ["Eólica"],
+    "Geotérmica": ["Geotérmica"],
+    "Hidroeléctricas": ["Embalse", "Pasada"],
+    "Solar": ["Solar"],
+    "Termoeléctricas": ["BioGas", "Biomasa", "Carbón", "Cogeneracion", "Diésel",
+                       "Fuel Oil", "Gas Natural", "PetCoke", "Térmica", "Termosolar", "GLP"],
+    "Sin clasificar": ["-"],
+}
+
+ENERGY_LABELS = {
+    "Retiro": "Retiro BESS (carga)",
+    "Inyección": "Inyección BESS (descarga)",
+    "-": "Sin subtipo informado (-)",
+}
+
+
+def energy_label(energy_type: str) -> str:
+    """Keep source identifiers stable while clarifying labels for visitors."""
+    return ENERGY_LABELS.get(energy_type, energy_type)
+
 
 class GenerationRepository:
     """Read generation by source from the workbook pivot sheet."""

@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.analytics.aggregations import monthly_average
-from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS
+from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GENERATION_TYPES, energy_label
 from src.infrastructure.repositories.market_context_repository import MarketContextRepository
 from src.infrastructure.repositories.coal_price_repository import COAL_SOURCE, CoalPriceRepository
 from src.presentation.components.charts import daily_cmg_history_chart, monthly_cmg_coal_chart
@@ -142,10 +142,23 @@ def _render_generation_section(generation: pd.DataFrame) -> None:
 
     start_date, end_date = _render_generation_period_filter(generation)
     available_energy = [energy for energy in ENERGY_COLUMNS if energy in generation["energy_type"].unique()]
+    available_types = [name for name, subtypes in GENERATION_TYPES.items() if set(subtypes).intersection(available_energy)]
+    selected_types = st.multiselect("Tipo", available_types, default=available_types, key="context_generation_types")
+    allowed_energy = {energy for name in selected_types for energy in GENERATION_TYPES[name]}
+    available_energy = [energy for energy in available_energy if energy in allowed_energy]
+    types_changed = st.session_state.get("_context_previous_generation_types") != selected_types
+    if "context_energy_types" in st.session_state:
+        previous_selection = st.session_state["context_energy_types"]
+        valid_selection = [energy for energy in previous_selection if energy in available_energy]
+        if types_changed and not valid_selection:
+            valid_selection = available_energy
+        st.session_state["context_energy_types"] = valid_selection
+    st.session_state["_context_previous_generation_types"] = selected_types
     selected_energy = st.multiselect(
-        "Tipo de energía",
+        "Subtipo",
         available_energy,
         default=available_energy,
+        format_func=energy_label,
         key="context_energy_types",
     )
 

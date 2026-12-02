@@ -2,6 +2,13 @@ import pandas as pd
 import pytest
 
 from scripts.update_generation import merge_generation, read_generation
+from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GENERATION_TYPES
+
+
+def test_generation_hierarchy_covers_every_subtype_once():
+    subtypes = [subtype for items in GENERATION_TYPES.values() for subtype in items]
+    assert set(subtypes) == set(ENERGY_COLUMNS)
+    assert len(subtypes) == len(set(subtypes))
 
 
 def source_csv(path, duplicate=False):

@@ -209,3 +209,13 @@ solo `generation.csv.gz` y el manifiesto. No cambia Supabase, carbon ni
 proyecciones. La exportacion completa de contexto sigue usando el Excel
 original de generacion; para actualizar desde esta descarga, usar este proceso
 independiente y no volver a exportar aquel Excel sin actualizarlo primero.
+
+
+El grafico de generacion permite filtrar primero por Tipo (BESS, Eolicas,
+Geotermica, Hidroelectricas, Solar, Termoelectricas y Sin clasificar), y luego
+por Subtipo. La jerarquia recupera los grupos de la descarga original para
+las categorias ya publicadas. Los identificadores originales se conservan;
+las etiquetas visibles aclaran Retiro BESS (carga), Inyeccion BESS (descarga)
+y Sin subtipo informado (-). El guion del CSV significa ausencia de un
+subtipo adicional; las filas Solar/Eolicas/Geotermica con guion se clasifican
+por su Tipo, no en la categoria residual del historico.
