@@ -182,3 +182,30 @@ seis meses mas, independientemente de la fecha del calendario. Por ejemplo,
 con datos al 22-11-2026 se proyecta noviembre de 2026 a mayo de 2027;
 cuando ingresen datos de diciembre, la ventana avanzara a diciembre-junio.
 Los meses sin estimacion quedan vacios, sin recurrir a emisiones anteriores.
+
+
+## Importar generacion desde la descarga CSV original
+
+Entrada: un CSV en `data_cme/generacion`, separado por punto y coma, con
+coma decimal, columnas `Fecha`, `Llave`, `Tipo`, `Subtipo` y `Hora 1` a
+`Hora 24`. No hay que convertirlo al formato del antiguo Excel.
+
+```powershell
+python scripts/update_generation.py --solo-validar
+python scripts/update_generation.py --publicar
+```
+
+Por defecto solo valida. Si hay varios archivos, seleccionar uno con
+`--archivo "ruta.csv"`. Se suman las horas de cada central por dia y se
+agrupan por tecnologia. Se conservan por separado las inyecciones y los
+retiros de BESS, incluido el signo negativo de los retiros. Los dias de la
+descarga reemplazan la mezcla anterior y el resto del historico se conserva.
+Duplicados de Fecha/Llave, valores horarios vacios y tecnologias desconocidas
+se rechazan. La validacion informa cada mes incluido: un archivo con eneros
+de 2021 a 2026 no contiene los meses intermedios.
+
+La publicacion requiere main limpio y sincronizado, crea respaldo y publica
+solo `generation.csv.gz` y el manifiesto. No cambia Supabase, carbon ni
+proyecciones. La exportacion completa de contexto sigue usando el Excel
+original de generacion; para actualizar desde esta descarga, usar este proceso
+independiente y no volver a exportar aquel Excel sin actualizarlo primero.

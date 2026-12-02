@@ -1,0 +1,50 @@
+import pandas as pd
+import pytest
+
+from scripts.update_generation import merge_generation, read_generation
+
+
+def source_csv(path, duplicate=False):
+    header = "Año;Llave;Tipo;Subtipo;Fecha;" + ";".join(f"Hora {h}" for h in range(1, 25))
+    rows = [
+        "2026;SOL1;Solar;-;2026-01-01;" + ";".join(["1,25"] * 24),
+        "2026;SOL2;Solar;-;2026-01-01;" + ";".join(["2,50"] * 24),
+        "2026;BAT1;BESS;Retiro;2026-01-01;" + ";".join(["-0,50"] * 24),
+        "2026;EOL1;Eólicas;-;2026-01-01;" + ";".join(["3,00"] * 24),
+    ]
+    if duplicate:
+        rows.append(rows[0])
+    path.write_text("\n".join([header, *rows]), encoding="utf-8-sig")
+
+
+def test_original_decimal_comma_hourly_download_aggregates_without_losing_withdrawals(tmp_path):
+    path = tmp_path / "source.csv"
+    source_csv(path)
+    daily, stats = read_generation(path)
+    mix = daily.set_index("energy_type").generation_mwh
+    assert mix["Solar"] == 90.
+    assert mix["Eólica"] == 72.
+    assert mix["Retiro"] == -12.
+    assert mix["Carbón"] == 0.
+    assert daily.generation_mwh.sum() == pytest.approx(150.)
+    assert stats["periods"] == {"2026-01": 1}
+
+
+def test_duplicate_central_day_is_rejected(tmp_path):
+    path = tmp_path / "source.csv"
+    source_csv(path, duplicate=True)
+    with pytest.raises(ValueError, match="duplicadas"):
+        read_generation(path)
+
+
+def test_partial_january_download_replaces_supplied_days_and_preserves_other_months(tmp_path):
+    path = tmp_path / "source.csv"
+    source_csv(path)
+    daily, _ = read_generation(path)
+    history = pd.DataFrame({"date": pd.to_datetime(["2025-06-01", "2026-01-01", "2026-02-01"]),
+                            "energy_type": ["Solar"] * 3, "generation_mwh": [10., 9999., 20.]})
+    merged = merge_generation(history, daily)
+    assert merged[merged.date.eq("2026-01-01") & merged.energy_type.eq("Solar")].generation_mwh.item() == 90.
+    assert merged[merged.date.eq("2026-02-01")].generation_mwh.item() == 20.
+    assert merged[merged.date.eq("2025-06-01")].generation_mwh.item() == 10.
+    pd.testing.assert_frame_equal(merge_generation(merged, daily), merged)
