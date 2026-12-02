@@ -42,7 +42,6 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
             ("Minimo", f"{kpis.min_cost:,.2f}", unit),
             ("Var. semanal", format_delta(kpis.weekly_variation_pct), None),
             _period_variation_kpi(filtered, kpis.period_variation_pct),
-            ("Registros", f"{kpis.observations:,}", None),
         ]
     )
 
