@@ -167,3 +167,18 @@ Supabase, generacion, carbon ni CMg diario. Streamlit lee el CSV publicado,
 sin necesitar el Excel en la nube. En modo Excel local y en la exportacion
 completa de contexto, el nuevo archivo tiene prioridad sobre la antigua
 matriz del libro general si esta disponible.
+
+
+## Grafico de CMg diario, mensual y proyeccion CEN
+
+Los promedios diarios y mensuales recientes se calculan exclusivamente con
+observaciones reales de Mejillones 110 en USD/MWh del reporte. El historico
+anterior al primer mes disponible conserva el Excel y se identifica en pantalla.
+No se rellenan faltantes recientes con los valores antiguos del Excel.
+
+La linea de proyeccion usa exclusivamente la ultima emision de la tabla CEN.
+Comienza en el mes del ultimo CMg definitivo disponible y abarca ese mes y
+seis meses mas, independientemente de la fecha del calendario. Por ejemplo,
+con datos al 22-11-2026 se proyecta noviembre de 2026 a mayo de 2027;
+cuando ingresen datos de diciembre, la ventana avanzara a diciembre-junio.
+Los meses sin estimacion quedan vacios, sin recurrir a emisiones anteriores.

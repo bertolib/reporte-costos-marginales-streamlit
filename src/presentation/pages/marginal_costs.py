@@ -91,9 +91,19 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
     st.caption(f"Promedios mensuales de los datos disponibles; los meses incompletos son parciales. "
                f"Fuente de carbón: [Investing.com]({COAL_SOURCE}).")
 
-    st.subheader("Cmg promedio diario 2023 - 2026")
-    st.caption(_daily_context_caption(daily_context))
-    st.plotly_chart(daily_cmg_history_chart(daily_context), width="stretch")
+    st.subheader("CMg diario y promedio mensual · histórico desde 2023")
+    current_daily = _build_current_daily_cmg_context(daily_context, observations, cen_projections)
+    st.caption(_daily_context_caption(current_daily))
+    issue = current_daily.attrs.get("projection_issue")
+    if issue is not None:
+        start_month = current_daily.attrs["projection_start"]
+        st.caption(f"Proyección CEN: emisión {_format_month_label(issue)}, desde {_format_month_label(start_month)} "
+                   f"hasta {_format_month_label(start_month + pd.DateOffset(months=6))}. "
+                   "La ventana comienza en el mes del último CMg definitivo disponible y abarca seis meses más.")
+    if live_from is not None:
+        st.caption(f"CMg diario y promedio mensual de Mejillones 110 en USD/MWh desde {_format_month_title(live_from).lower()}. "
+                   "Histórico anterior: Excel de contexto. El promedio del último mes es parcial si faltan días.")
+    st.plotly_chart(daily_cmg_history_chart(current_daily), width="stretch")
 
     st.subheader("Proyecciones CEN")
     st.caption(_projection_context_caption(cen_projections))
@@ -271,12 +281,7 @@ def _latest_actual_month(actual_mejillones: pd.DataFrame) -> pd.Timestamp | None
 
 def _build_mejillones_actual_monthly_average(observations: pd.DataFrame) -> pd.DataFrame:
     """Return actual monthly average for Mejillones 110."""
-    selected = observations["node_id"].eq("cmg_mej_110") if "node_id" in observations else observations["node_name"].eq("Mejillones 110")
-    if "unit" in observations:
-        selected &= observations["unit"].str.lower().eq("usd/mwh")
-    if "scenario" in observations:
-        selected &= observations["scenario"].eq("actual")
-    actual = observations[selected].copy()
+    actual = _mejillones_actual_observations(observations)
     if actual.empty:
         return pd.DataFrame(columns=["target_month", "target_label", "actual_cmg", "actual_until"])
 
@@ -291,6 +296,55 @@ def _build_mejillones_actual_monthly_average(observations: pd.DataFrame) -> pd.D
     monthly = monthly.rename(columns={"month": "target_month", "average_cost": "actual_cmg"})
     monthly["target_label"] = monthly["target_month"].map(_format_month_label)
     return monthly[["target_month", "target_label", "actual_cmg", "actual_until"]].sort_values("target_month")
+
+
+def _mejillones_actual_observations(observations: pd.DataFrame) -> pd.DataFrame:
+    """Select only actual Mejillones 110 observations expressed in USD/MWh."""
+    selected = observations["node_id"].eq("cmg_mej_110") if "node_id" in observations else observations["node_name"].eq("Mejillones 110")
+    if "unit" in observations:
+        selected &= observations["unit"].str.lower().eq("usd/mwh")
+    if "scenario" in observations:
+        selected &= observations["scenario"].eq("actual")
+    return observations[selected].dropna(subset=["timestamp", "value"]).copy()
+
+
+def _build_current_daily_cmg_context(daily_context: pd.DataFrame, observations: pd.DataFrame,
+                                     projections: pd.DataFrame) -> pd.DataFrame:
+    """Combine report actuals with only the latest CEN issue for seven months."""
+    actual = _mejillones_actual_observations(observations)
+    columns = ["date", "daily_cmg", "monthly_average_cmg", "cen_monthly_projection"]
+    if actual.empty:
+        return pd.DataFrame({"date": pd.Series(dtype="datetime64[ns]"),
+                             **{column: pd.Series(dtype=float) for column in columns[1:]}})
+    start_month = actual["timestamp"].max().to_period("M").to_timestamp()
+    historical = daily_context.iloc[:0][columns[:3]].copy()
+    current = historical.copy()
+    first_month = None
+    if not actual.empty:
+        dates = actual["timestamp"].dt.normalize()
+        first_month = dates.min().to_period("M").to_timestamp()
+        historical = daily_context[daily_context["date"] < first_month][columns[:3]].copy()
+        current = pd.DataFrame({"date": pd.date_range(first_month, dates.max(), freq="D")})
+        daily_means = actual.groupby(dates)["value"].mean()
+        monthly_means = actual.groupby(actual["timestamp"].dt.to_period("M"))["value"].mean()
+        current["daily_cmg"] = current["date"].map(daily_means)
+        current["monthly_average_cmg"] = current["date"].dt.to_period("M").map(monthly_means)
+    result = pd.concat([historical, current], ignore_index=True).set_index("date")
+    end = start_month + pd.DateOffset(months=7) - pd.Timedelta(days=1)
+    forecast_dates = pd.date_range(start_month, end, freq="D")
+    result = result.reindex(result.index.union(forecast_dates)).sort_index()
+    result["cen_monthly_projection"] = float("nan")
+    latest = _latest_projection_row(projections)
+    if latest is not None:
+        issue, row = latest
+        labels = forecast_dates.map(_format_month_label)
+        result.loc[forecast_dates, "cen_monthly_projection"] = pd.to_numeric(
+            pd.Series(labels).map(row), errors="coerce").to_numpy()
+        result.attrs["projection_issue"] = issue
+    result.attrs["live_from"] = first_month
+    result.attrs["projection_start"] = start_month
+    result.attrs["projection_end"] = end
+    return result.rename_axis("date").reset_index()
 
 
 def _build_current_monthly_cmg_context(daily_context: pd.DataFrame, observations: pd.DataFrame) -> pd.DataFrame:

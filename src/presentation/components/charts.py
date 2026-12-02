@@ -136,7 +136,7 @@ def hourly_profile_chart(observations: pd.DataFrame) -> go.Figure:
 
 
 def daily_cmg_history_chart(daily_context: pd.DataFrame) -> go.Figure:
-    """Return daily CMg history from the CMg Diario worksheet."""
+    """Compare daily/monthly actuals with the latest CEN projection window."""
     data = daily_context[daily_context["date"] >= pd.Timestamp("2023-01-01")].copy()
     fig = go.Figure()
     fig.add_trace(
@@ -146,6 +146,7 @@ def daily_cmg_history_chart(daily_context: pd.DataFrame) -> go.Figure:
             name="Cmg Diario",
             mode="lines",
             line=dict(color="#4472C4", width=2),
+            connectgaps=False,
         )
     )
     fig.add_trace(
@@ -155,17 +156,18 @@ def daily_cmg_history_chart(daily_context: pd.DataFrame) -> go.Figure:
             name="Cmg promedio Mensual",
             mode="lines",
             line=dict(color="#ED7D31", width=2),
+            connectgaps=False,
         )
     )
-    projected = data.dropna(subset=["cen_monthly_projection"])
-    if not projected.empty:
+    if data["cen_monthly_projection"].notna().any():
         fig.add_trace(
             go.Scatter(
-                x=projected["date"],
-                y=projected["cen_monthly_projection"],
-                name="Programado Cen Mensual",
+                x=data["date"],
+                y=data["cen_monthly_projection"],
+                name="Proyección CEN mensual",
                 mode="lines",
                 line=dict(color="#A6A6A6", width=2, dash="dash"),
+                connectgaps=False,
             )
         )
     fig.update_layout(
