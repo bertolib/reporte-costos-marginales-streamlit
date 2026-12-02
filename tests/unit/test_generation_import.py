@@ -4,6 +4,7 @@ import pytest
 from scripts.update_generation import merge_generation, read_generation
 from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS, GENERATION_TYPES
 from src.presentation.pages.temporal_comparison import _generation_chart
+from src.presentation.pages.marginal_costs import _build_generation_period_options
 
 
 def test_generation_hierarchy_covers_every_subtype_once():
@@ -20,6 +21,26 @@ def test_type_chart_sums_subtypes_and_preserves_bess_charge_sign():
     values = {trace.name: list(trace.y) for trace in figure.data}
     assert values == {"BESS": [-20.], "Hidroeléctricas": [300.]}
     assert data.energy_type.tolist() == ["Embalse", "Pasada", "Inyección", "Retiro"]
+
+
+def test_generation_periods_follow_latest_data_across_year_boundary():
+    data = pd.DataFrame({"date": pd.to_datetime(["2024-05-01", "2025-11-01", "2026-01-22"])})
+    options = _build_generation_period_options(data)
+    assert options["Mes actual"] == (pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-22"))
+    assert options["Mes actual - 1"] == (pd.Timestamp("2025-12-01"), pd.Timestamp("2025-12-31"))
+    assert options["Mes actual - 2"] == (pd.Timestamp("2025-11-01"), pd.Timestamp("2025-11-30"))
+    for label, count in [("Últimos 30 días", 30), ("Últimos 7 días", 7)]:
+        start, end = options[label]
+        assert (end - start).days + 1 == count
+
+
+def test_dash_is_excluded_from_type_and_subtype_charts_without_changing_source():
+    data = pd.DataFrame({"date": pd.to_datetime(["2026-01-01"] * 2),
+                         "energy_type": ["Solar", "-"], "generation_mwh": [10., 0.]})
+    for grouping in ["Tipo", "Subtipo"]:
+        figure = _generation_chart(data, group_by=grouping)
+        assert [trace.name for trace in figure.data] == ["Solar"]
+    assert data.energy_type.tolist() == ["Solar", "-"]
 
 
 def source_csv(path, duplicate=False):

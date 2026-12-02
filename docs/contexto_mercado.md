@@ -213,7 +213,9 @@ independiente y no volver a exportar aquel Excel sin actualizarlo primero.
 
 El grafico de generacion permite elegir una vista por Tipo (BESS, Eolicas,
 Geotermica, Hidroelectricas, Solar, Termoelectricas y Sin clasificar) o por
-Subtipo. Solo aparece el filtro de la vista elegida. Por Tipo se suman los
+Subtipo. Solo aparece el filtro de la vista elegida. La categoria residual
+`-` no se muestra en los filtros ni en las lineas del grafico, aunque se
+conserva en los datos fuente. Por Tipo se suman los
 subtipos de cada dia; BESS muestra el saldo neto de descarga menos carga.
 La jerarquia recupera los grupos de la descarga original para
 las categorias ya publicadas. Los identificadores originales se conservan;
@@ -222,7 +224,11 @@ y Sin subtipo informado (-). El guion del CSV significa ausencia de un
 subtipo adicional; las filas Solar/Eolicas/Geotermica con guion se clasifican
 por su Tipo, no en la categoria residual del historico.
 
-El periodo inicial es Historico (todos los datos). Se reutilizan las opciones
-de Resumen General: Personalizado, ultimos 30/7 dias, meses y anos disponibles.
+El periodo inicial es Historico (todos los datos). El orden de opciones es:
+Historico, Mes actual, Mes actual - 1, Mes actual - 2, Ultimos 30 dias,
+Ultimos 7 dias, Personalizado y Todo AAAA por cada ano disponible (descendente).
+Mes actual corresponde al mes de la ultima fecha de generacion disponible,
+no al calendario. Los ultimos 30/7 dias incluyen exactamente 30/7 dias
+calendario contando esa ultima fecha.
 Las fechas Desde/Hasta y el rango visible usan dd/mm/yyyy. Los periodos
 recientes se calculan desde la ultima fecha de generacion disponible.

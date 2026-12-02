@@ -66,6 +66,7 @@ def _render_period_filter(generation: pd.DataFrame) -> tuple[pd.Timestamp, pd.Ti
 
 
 def _generation_chart(generation: pd.DataFrame, group_by: str = "Subtipo") -> go.Figure:
+    generation = generation[generation["energy_type"].ne("-")].copy()
     energy_order = ENERGY_COLUMNS
     if group_by == "Tipo":
         type_by_subtype = {subtype: name for name, subtypes in GENERATION_TYPES.items() for subtype in subtypes}

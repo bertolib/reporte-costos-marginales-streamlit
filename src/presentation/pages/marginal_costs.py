@@ -10,7 +10,6 @@ from src.infrastructure.repositories.market_context_repository import MarketCont
 from src.infrastructure.repositories.coal_price_repository import COAL_SOURCE, CoalPriceRepository
 from src.presentation.components.charts import daily_cmg_history_chart, monthly_cmg_coal_chart
 from src.presentation.components.layout import render_kpi_grid
-from src.presentation.components.filters import _build_period_options
 from src.presentation.pages.temporal_comparison import _generation_chart
 
 
@@ -133,6 +132,7 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
 
 def _render_generation_section(generation: pd.DataFrame) -> None:
     st.subheader("Generación por tipo de energía")
+    generation = generation[generation["energy_type"].ne("-")].copy()
 
     if generation.empty:
         st.warning("No hay datos de generación disponibles.")
@@ -172,11 +172,29 @@ def _render_generation_section(generation: pd.DataFrame) -> None:
     st.plotly_chart(_generation_chart(filtered, group_by=grouping), width="stretch")
 
 
+def _build_generation_period_options(generation: pd.DataFrame) -> dict[str, tuple[pd.Timestamp, pd.Timestamp]]:
+    """Anchor relative periods to the latest available generation day."""
+    start = generation["date"].min().normalize()
+    end = generation["date"].max().normalize()
+    month = end.to_period("M").to_timestamp()
+    options = {"Histórico": (start, end)}
+    for offset in range(3):
+        month_start = month - pd.DateOffset(months=offset)
+        label = "Mes actual" if offset == 0 else f"Mes actual - {offset}"
+        options[label] = (month_start, min(month_start + pd.offsets.MonthEnd(0), end))
+    options["Últimos 30 días"] = (max(start, end - pd.Timedelta(days=29)), end)
+    options["Últimos 7 días"] = (max(start, end - pd.Timedelta(days=6)), end)
+    options["Personalizado"] = (start, end)
+    for year in sorted(generation["date"].dt.year.unique(), reverse=True):
+        options[f"Todo {year}"] = (max(start, pd.Timestamp(year=int(year), month=1, day=1)),
+                                  min(end, pd.Timestamp(year=int(year), month=12, day=31)))
+    return options
+
+
 def _render_generation_period_filter(generation: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp] | None:
     min_date = generation["date"].min().date()
     max_date = generation["date"].max().date()
-    options = {"Histórico": (pd.Timestamp(min_date), pd.Timestamp(max_date)),
-               **_build_period_options(generation[["date"]].rename(columns={"date": "timestamp"}))}
+    options = _build_generation_period_options(generation)
     selected = st.selectbox("Periodo", list(options), key="context_generation_period")
     if selected == "Personalizado":
         start = st.date_input("Desde", value=min_date, min_value=min_date, max_value=max_date,
