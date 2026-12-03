@@ -1,13 +1,14 @@
 """Import the original semicolon-separated hourly generation download."""
 
 import argparse
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -19,9 +20,11 @@ from src.infrastructure.repositories.generation_repository import ENERGY_COLUMNS
 from src.infrastructure.repositories.market_context_repository import CONTEXT_DIR, MarketContextRepository
 
 
-def read_generation(path: Path) -> tuple[pd.DataFrame, dict]:
-    raw = pd.read_csv(path, sep=";", decimal=",", encoding="utf-8-sig")
+def read_generation(path: Path, *, last_complete_day: date | None = None) -> tuple[pd.DataFrame, dict]:
+    if last_complete_day is None:
+        last_complete_day = datetime.now(ZoneInfo("America/Santiago")).date() - timedelta(days=1)
     hours = [f"Hora {hour}" for hour in range(1, 25)]
+    raw = pd.read_csv(path, sep=";", encoding="utf-8-sig", dtype={hour: "string" for hour in hours})
     required = {"Fecha", "Llave", "Tipo", "Subtipo", *hours}
     if not required.issubset(raw.columns):
         raise ValueError(f"Faltan columnas de la descarga original: {sorted(required - set(raw.columns))}.")
@@ -31,15 +34,20 @@ def read_generation(path: Path) -> tuple[pd.DataFrame, dict]:
     if extra_hours:
         raise ValueError(f"Hay columnas horarias adicionales que deben revisarse: {extra_hours}.")
     raw["date"] = pd.to_datetime(raw["Fecha"], format="%Y-%m-%d", errors="raise")
-    if raw[["date", "Llave", "Tipo", "Subtipo"]].isna().any().any():
-        raise ValueError("Existen fechas, centrales o tecnologias vacias.")
     if not raw["date"].eq(raw["date"].dt.normalize()).all():
-        raise ValueError("Las fechas deben representar dias completos.")
+        raise ValueError("Las fechas deben representar dias completos y no pueden estar vacias.")
+    eligible = raw["date"].le(pd.Timestamp(last_complete_day))
+    excluded_days = raw.loc[~eligible, "date"].nunique()
+    raw = raw.loc[eligible].copy()
+    if raw.empty:
+        raise ValueError(f"El archivo no contiene datos hasta el corte {last_complete_day:%d-%m-%Y}.")
+    if raw[["Llave", "Tipo", "Subtipo"]].isna().any().any():
+        raise ValueError("Existen centrales o tecnologias vacias.")
     if raw.duplicated(["date", "Llave"]).any():
         raise ValueError("Hay filas duplicadas para una misma fecha y Llave; no se sumaran dos veces.")
     if "Año" in raw and not pd.to_numeric(raw["Año"], errors="raise").eq(raw["date"].dt.year).all():
         raise ValueError("La columna Año no coincide con Fecha.")
-    values = raw[hours].apply(pd.to_numeric, errors="raise")
+    values = raw[hours].apply(lambda column: pd.to_numeric(column.str.replace(",", ".", regex=False))).astype(float)
     if not np.isfinite(values.to_numpy(dtype=float)).all():
         raise ValueError("Hay valores horarios vacios o no validos.")
     raw["energy_type"] = raw["Subtipo"].where(raw["Subtipo"].ne("-"), raw["Tipo"]).replace({
@@ -58,7 +66,7 @@ def read_generation(path: Path) -> tuple[pd.DataFrame, dict]:
     if not np.isclose(daily.generation_mwh.sum(), values.to_numpy().sum(), rtol=1e-12, atol=1e-6):
         raise ValueError("El total diario no coincide con la suma horaria original.")
     periods = raw.groupby(raw["date"].dt.to_period("M"))["date"].nunique()
-    stats = {"source_rows": len(raw), "days": raw["date"].nunique(),
+    stats = {"source_rows": len(raw), "days": raw["date"].nunique(), "excluded_days": excluded_days,
              "periods": {str(month): int(days) for month, days in periods.items()},
              "net_mwh": float(values.to_numpy().sum())}
     return daily, stats
@@ -73,16 +81,20 @@ def merge_generation(history: pd.DataFrame, update: pd.DataFrame) -> pd.DataFram
 
 
 def import_generation(source: Path, publish_data: bool = False) -> dict:
-    update, stats = read_generation(source)
+    now = datetime.now(timezone.utc)
+    last_complete_day = now.astimezone(ZoneInfo("America/Santiago")).date() - timedelta(days=1)
+    update, stats = read_generation(source, last_complete_day=last_complete_day)
     previous = MarketContextRepository(mode="published").load()
-    merged = merge_generation(previous.generation, update)
-    print(f"Archivo: {stats['source_rows']:,} filas horarias; {stats['days']} dias.", flush=True)
+    history = previous.generation.loc[previous.generation["date"].le(pd.Timestamp(last_complete_day))]
+    merged = merge_generation(history, update)
+    print(f"Corte de generacion: {last_complete_day:%d-%m-%Y} (hora de Chile). "
+          f"Dias excluidos de la descarga: {stats['excluded_days']}.", flush=True)
+    print(f"Importacion: {stats['source_rows']:,} filas de centrales; {stats['days']} dias.", flush=True)
     print("Periodos incluidos: " + ", ".join(f"{month} ({days} dias)" for month, days in stats["periods"].items()), flush=True)
     print(f"Historico combinado: {merged.date.min():%d-%m-%Y} a {merged.date.max():%d-%m-%Y}; {len(merged):,} filas diarias por tecnologia.", flush=True)
     if not publish_data:
         print("VALIDACION CORRECTA. No se modificaron los datos publicados ni Supabase.")
         return stats
-    now = datetime.now(timezone.utc)
     backup = ROOT / "output" / "processed" / f"generation_backup_{now:%Y%m%d_%H%M%S_%f}"
     backup.mkdir(parents=True)
     for name in ("generation.csv.gz", "metadata.json"):

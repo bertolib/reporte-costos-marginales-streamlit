@@ -190,6 +190,11 @@ Entrada: un CSV en `data_cme/generacion`, separado por punto y coma, con
 coma decimal, columnas `Fecha`, `Llave`, `Tipo`, `Subtipo` y `Hora 1` a
 `Hora 24`. No hay que convertirlo al formato del antiguo Excel.
 
+La importacion incluye datos hasta el dia anterior a la ejecucion, segun la
+fecha de Chile continental (`America/Santiago`). Por ejemplo, el 3 de diciembre
+el corte es el 2 de diciembre. Las filas del dia en curso o de fechas futuras
+se descartan antes de validar las horas.
+
 ```powershell
 python scripts/update_generation.py --solo-validar
 python scripts/update_generation.py --publicar

@@ -1,3 +1,5 @@
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -74,6 +76,23 @@ def test_duplicate_central_day_is_rejected(tmp_path):
     source_csv(path, duplicate=True)
     with pytest.raises(ValueError, match="duplicadas"):
         read_generation(path)
+
+
+def test_generation_ignores_incomplete_rows_after_the_cutoff(tmp_path):
+    path = tmp_path / "source.csv"
+    source_csv(path)
+    original = path.read_text(encoding="utf-8-sig")
+    incomplete = "2026;SOL1;Solar;-;2026-01-02;pendiente" + ";" * 23
+    future = incomplete.replace("2026-01-02", "2026-01-03")
+    path.write_text("\n".join([original, incomplete, future]), encoding="utf-8-sig")
+
+    daily, stats = read_generation(path, last_complete_day=date(2026, 1, 1))
+
+    assert daily.date.unique().tolist() == [pd.Timestamp("2026-01-01")]
+    assert daily.generation_mwh.sum() == pytest.approx(150.)
+    assert stats["excluded_days"] == 2
+    with pytest.raises(ValueError, match="no contiene datos hasta el corte"):
+        read_generation(path, last_complete_day=date(2025, 12, 31))
 
 
 def test_partial_january_download_replaces_supplied_days_and_preserves_other_months(tmp_path):

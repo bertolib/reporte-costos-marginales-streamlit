@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "exported_at": "2026-12-02T14:44:55.247513+00:00",
+  "exported_at": "2026-12-03T18:24:50.090635+00:00",
   "sources": {
     "CM acumulado 2025-2026.xlsx": {
       "sha256": "dc5bc07fe97ba80be8cacbfe4661c16dfd0949f1ea65c490c763b6708b970bb5",
@@ -17,15 +17,19 @@
     "Descarga_Generación_Real_2026-12-02_11-38-36.csv": {
       "sha256": "684cc0a743a5866597bb489580ea82b8a109c440add961e8fc72296f61c61985",
       "modified_at": "2026-12-02T14:38:41.576059+00:00"
+    },
+    "Descarga_Generación_Real_2026-12-03_15-11-07.csv": {
+      "sha256": "6da92c7eeb71733538edd8bfdeb31260c9e37f96c1c6893a4b9fabe606387bad",
+      "modified_at": "2026-12-03T18:11:09.649157+00:00"
     }
   },
   "datasets": {
     "generation": {
-      "rows": 17936,
-      "sha256": "9b7370c6ca749a4b28e6f230ec93a91a46c2e5705ec1dafe3a40ecec4b9861a0",
-      "bytes": 130199,
+      "rows": 17974,
+      "sha256": "4204f82345af064b0d746b533347438d1dd3a0932f644c479c199e0766e0efb5",
+      "bytes": 129395,
       "date_min": "2024-05-01",
-      "date_max": "2026-11-30"
+      "date_max": "2026-12-02"
     },
     "daily_context": {
       "rows": 5413,
