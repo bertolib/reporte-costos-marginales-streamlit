@@ -95,9 +95,9 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
     st.subheader("CMg diario y promedio mensual · histórico desde 2023")
     current_daily = _build_current_daily_cmg_context(daily_context, observations, cen_projections)
     st.caption(_daily_context_caption(current_daily))
+    start_month = current_daily.attrs.get("projection_start")
     issue = current_daily.attrs.get("projection_issue")
     if issue is not None:
-        start_month = current_daily.attrs["projection_start"]
         st.caption(f"Proyección CEN: emisión {_format_month_label(issue)}, desde {_format_month_label(start_month)} "
                    f"hasta {_format_month_label(start_month + pd.DateOffset(months=6))}. "
                    "La ventana comienza en el mes del último CMg definitivo disponible y abarca seis meses más.")
@@ -109,8 +109,8 @@ def render_marginal_costs(observations: pd.DataFrame) -> None:
     st.plotly_chart(daily_cmg_history_chart(current_daily), width="stretch")
 
     st.subheader("Proyecciones CEN")
-    st.caption(_projection_context_caption(cen_projections))
-    render_kpi_grid(_latest_projection_cards(cen_projections))
+    st.caption(_projection_context_caption(cen_projections, start_month))
+    render_kpi_grid(_latest_projection_cards(cen_projections, start_month))
     st.dataframe(
         _format_projection_table(cen_projections),
         width="stretch",
@@ -529,12 +529,14 @@ def _daily_context_caption(daily_context: pd.DataFrame) -> str:
     return f"Último CMg diario: {_format_date(latest_daily)} | Proyección CEN hasta: {_format_date(latest_projection)}."
 
 
-def _projection_context_caption(projections: pd.DataFrame) -> str:
+def _projection_context_caption(projections: pd.DataFrame, start_month: pd.Timestamp | None) -> str:
     latest_projection = _latest_projection_row(projections)
     if latest_projection is None:
         return "Sin proyecciones CEN disponibles."
     projection_month, _ = latest_projection
-    start_month = _projection_window_start(projection_month)
+    if start_month is None:
+        return (f"Última proyección disponible: {_format_month_label(projection_month)}. "
+                "Sin CMg definitivo para determinar el mes inicial de las tarjetas.")
     end_month = start_month + pd.DateOffset(months=5)
     return (
         f"Última proyección disponible: {_format_month_label(projection_month)}. "
@@ -542,13 +544,14 @@ def _projection_context_caption(projections: pd.DataFrame) -> str:
     )
 
 
-def _latest_projection_cards(projections: pd.DataFrame) -> list[tuple[str, str, str | None]]:
+def _latest_projection_cards(projections: pd.DataFrame, start_month: pd.Timestamp | None) -> list[tuple[str, str, str | None]]:
+    if start_month is None:
+        return []
     latest_projection = _latest_projection_row(projections)
     if latest_projection is None:
         return [("Proyección CEN", "", "USD/MWh")]
 
-    projection_month, row = latest_projection
-    start_month = _projection_window_start(projection_month)
+    _, row = latest_projection
     cards = []
     for offset in range(6):
         month = start_month + pd.DateOffset(months=offset)
@@ -567,11 +570,6 @@ def _latest_projection_row(projections: pd.DataFrame) -> tuple[pd.Timestamp, pd.
         return None
     latest_index = valid.idxmax()
     return parsed.loc[latest_index], projections.loc[latest_index]
-
-
-def _projection_window_start(projection_month: pd.Timestamp) -> pd.Timestamp:
-    current_month = pd.Timestamp.today().normalize().to_period("M").to_timestamp()
-    return max(current_month, projection_month)
 
 
 def _month_distance(start_month: pd.Timestamp, end_month: pd.Timestamp) -> int:

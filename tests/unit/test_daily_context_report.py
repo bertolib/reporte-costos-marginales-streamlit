@@ -1,7 +1,11 @@
 import pandas as pd
 import pytest
 
-from src.presentation.pages.marginal_costs import _build_current_daily_cmg_context
+from src.presentation.pages.marginal_costs import (
+    _build_current_daily_cmg_context,
+    _latest_projection_cards,
+    _projection_context_caption,
+)
 
 
 def test_daily_monthly_report_values_and_latest_projection_window():
@@ -43,3 +47,23 @@ def test_daily_monthly_report_values_and_latest_projection_window():
     advanced = _build_current_daily_cmg_context(history, observations, projections)
     assert advanced.attrs["projection_start"] == pd.Timestamp("2026-12-01")
     assert advanced.attrs["projection_end"] == pd.Timestamp("2027-06-30")
+
+
+def test_cen_cards_follow_report_month_even_when_latest_issue_is_newer():
+    projections = pd.DataFrame({
+        "projection_month": ["oct-26", "dic-26"],
+        "nov-26": [42.95, None],
+        "dic-26": [29.70, 31.25],
+    })
+    start = pd.Timestamp("2026-11-01")
+
+    cards = _latest_projection_cards(projections, start)
+
+    assert len(cards) == 6
+    assert cards[0][0] == "Nov 2026"
+    assert cards[-1][0] == "Abr 2027"
+    assert "Ventana mostrada: nov-26 a abr-27." in _projection_context_caption(projections, start)
+    assert _latest_projection_cards(projections, pd.Timestamp("2026-12-01"))[0] == (
+        "Dic 2026", "31,25", "USD/MWh",
+    )
+    assert _latest_projection_cards(projections, None) == []
