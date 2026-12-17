@@ -105,6 +105,8 @@ def run_app() -> None:
 
     observations, detail, use_snapshot = _load_report_data(page == "Detalle de los Datos")
     source_label = "Respaldo verificado" if use_snapshot else _source_label()
+    if "hora_origen" in observations:
+        source_label = ("Respaldo verificado" if use_snapshot else "Supabase") + " y archivos horarios de Mejillones"
     st.sidebar.caption(f"Fuente de costos marginales: {source_label}")
     if use_snapshot:
         latest = observations["timestamp"].max().strftime("%d-%m-%Y")
