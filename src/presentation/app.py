@@ -9,7 +9,7 @@ from src.domain.enums import Granularity
 from src.infrastructure.repositories.excel_market_repository import ExcelMarketRepository
 from src.infrastructure.repositories.supabase_market_repository import SupabaseMarketRepository
 from src.infrastructure.repositories.snapshot_market_repository import (
-    HOURLY_HISTORY, SNAPSHOT_PATH, SnapshotMarketRepository, with_hourly_history,
+    SNAPSHOT_PATH, SnapshotMarketRepository, hourly_history_token, with_hourly_history,
 )
 from src.presentation.components.layout import load_css, render_sidebar_context
 from src.presentation.pages.executive_dashboard import render_executive_dashboard
@@ -34,7 +34,7 @@ def _source_label() -> str:
 def _source_token() -> str:
     if DATA_SOURCE == "supabase":
         latest_timestamp = _repository().get_last_update()
-        return f"{SUPABASE_TABLE}:supabase:{latest_timestamp}:{HOURLY_HISTORY.stat().st_mtime_ns}"
+        return f"{SUPABASE_TABLE}:supabase:{latest_timestamp}:{hourly_history_token()}"
     if DEFAULT_EXCEL_PATH.exists():
         return f"{DEFAULT_EXCEL_PATH}:{DEFAULT_EXCEL_PATH.stat().st_mtime}"
     return f"{DEFAULT_EXCEL_PATH}:missing"
@@ -72,7 +72,7 @@ def _load_report_data(include_detail: bool):
         if DATA_SOURCE != "supabase" or not SNAPSHOT_PATH.exists():
             raise
         use_snapshot = True
-        source_token = f"snapshot:{SNAPSHOT_PATH.stat().st_mtime_ns}:{HOURLY_HISTORY.stat().st_mtime_ns}"
+        source_token = f"snapshot:{SNAPSHOT_PATH.stat().st_mtime_ns}:{hourly_history_token()}"
         hourly = _load_hourly_data(source_token)
         detail = _load_fifteen_minutes_data(source_token) if include_detail else None
     return _actual_only(hourly), detail, use_snapshot
@@ -106,9 +106,6 @@ def run_app() -> None:
     observations, detail, use_snapshot = _load_report_data(page == "Detalle de los Datos")
     source_label = "Respaldo verificado" if use_snapshot else _source_label()
     st.sidebar.caption(f"Fuente de costos marginales: {source_label}")
-    if "hora_origen" in observations:
-        st.sidebar.caption("Enero a junio de 2024: archivo horario de Mejillones 110. "
-                           "Las demás barras tienen datos desde el 15 de julio de 2024.")
     if use_snapshot:
         latest = observations["timestamp"].max().strftime("%d-%m-%Y")
         st.warning(

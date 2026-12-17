@@ -121,7 +121,7 @@ def _render_explorer_section(filtered: pd.DataFrame) -> None:
     st.header("Explorador de Datos")
     st.caption("La columna granularity indica la frecuencia original de cada registro.")
     if "hora_origen" in filtered and filtered["hora_origen"].eq(25).any():
-        st.caption("La hora 25 identifica la hora repetida del 6 de abril de 2024.")
+        st.caption("La hora 25 identifica la hora repetida por el cambio de horario.")
 
     display = filtered.sort_values("timestamp", ascending=False).copy()
     if "timestamp" in display.columns:

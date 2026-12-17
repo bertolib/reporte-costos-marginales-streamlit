@@ -82,6 +82,12 @@ def render_market_filters(
             invalid_period = False
             st.caption(f"Rango: {start_date:%d-%m-%Y} a {end_date:%d-%m-%Y}")
 
+        if not invalid_period and "hora_origen" in observations:
+            if pd.Timestamp(end_date) < pd.Timestamp("2024-07-01"):
+                st.caption("Para este período solo hay datos de la barra Mejillones 110.")
+            elif pd.Timestamp(start_date) < pd.Timestamp("2024-07-15"):
+                st.caption("Las demás barras tienen datos desde el 15 de julio de 2024.")
+
         selected_node_labels = st.multiselect(
             "Barras",
             options=list(node_options.keys()),
@@ -95,7 +101,7 @@ def render_market_filters(
         st.error("Corrige el rango de fechas para visualizar la informacion.")
         st.stop()
 
-    return filter_period(
+    filtered = filter_period(
         observations=observations,
         start_date=pd.Timestamp(start_date),
         end_date=pd.Timestamp(end_date),
@@ -103,6 +109,11 @@ def render_market_filters(
         zones=None,
         scenarios=selected_scenarios,
     )
+    if "Mejillones 110" in selected_nodes:
+        for year, message in observations.attrs.get("hourly_warnings", {}).items():
+            if start_date.year <= year <= end_date.year:
+                st.warning(message)
+    return filtered
 
 
 def _build_period_options(observations: pd.DataFrame) -> dict[str, tuple[pd.Timestamp, pd.Timestamp]]:
@@ -139,6 +150,8 @@ def _build_period_options(observations: pd.DataFrame) -> dict[str, tuple[pd.Time
             last_month = MONTH_NAMES[end.month][:3].lower()
             description = f"{first_month}-{last_month}" if start.month != end.month else first_month
         label = f"Todo {year}" + (f" ({description})" if description else "")
+        if year in observations.attrs.get("partial_years", []):
+            label = f"{year} (parcial)"
         options[label] = (start, end)
 
     return options
