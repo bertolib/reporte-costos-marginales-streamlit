@@ -32,6 +32,9 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
         "executive",
         default_node_names=["Mejillones 110"],
     )
+    if filtered.empty:
+        st.info("No hay datos para las barras y el período seleccionados.")
+        return
     kpis = KpiService().build_executive_kpis(filtered)
     unit = report_cost_unit(filtered["node_name"])
 

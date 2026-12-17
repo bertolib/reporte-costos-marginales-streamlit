@@ -16,12 +16,19 @@ def render_data_detail(hourly_observations: pd.DataFrame, fifteen_minute_observa
     st.caption("Estadísticas, heatmaps, tabla de datos y outliers para revisar la evidencia del periodo.")
 
     filtered_hourly = render_market_filters(hourly_observations, "detail")
+    if filtered_hourly.empty:
+        st.info("No hay datos para las barras y el período seleccionados.")
+        return
     filtered_fifteen = _align_fifteen_minute_data(fifteen_minute_observations, filtered_hourly)
 
     _render_statistics_section(filtered_hourly)
     st.divider()
     _render_heatmap_section(filtered_hourly)
     st.divider()
+    if "hora_origen" in filtered_hourly:
+        native_hours = filtered_hourly.dropna(subset=["hora_origen"])
+        if not native_hours.empty:
+            filtered_fifteen = pd.concat([native_hours, filtered_fifteen], ignore_index=True)
     _render_explorer_section(filtered_fifteen)
     st.divider()
     _render_outliers_section(filtered_hourly)
@@ -112,7 +119,9 @@ def _render_heatmap_section(filtered: pd.DataFrame) -> None:
 def _render_explorer_section(filtered: pd.DataFrame) -> None:
     """Render the tabular explorer."""
     st.header("Explorador de Datos")
-    st.caption("Consulta tabular del modelo canónico normalizado desde el Excel fuente.")
+    st.caption("La columna granularity indica la frecuencia original de cada registro.")
+    if "hora_origen" in filtered and filtered["hora_origen"].eq(25).any():
+        st.caption("La hora 25 identifica la hora repetida del 6 de abril de 2024.")
 
     display = filtered.sort_values("timestamp", ascending=False).copy()
     if "timestamp" in display.columns:

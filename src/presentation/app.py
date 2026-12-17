@@ -8,7 +8,9 @@ from config.settings import APP_TITLE, COMPANY_NAME, DATA_SOURCE, DEFAULT_EXCEL_
 from src.domain.enums import Granularity
 from src.infrastructure.repositories.excel_market_repository import ExcelMarketRepository
 from src.infrastructure.repositories.supabase_market_repository import SupabaseMarketRepository
-from src.infrastructure.repositories.snapshot_market_repository import SNAPSHOT_PATH, SnapshotMarketRepository
+from src.infrastructure.repositories.snapshot_market_repository import (
+    SNAPSHOT_PATH, SnapshotMarketRepository, with_hourly_history,
+)
 from src.presentation.components.layout import load_css, render_sidebar_context
 from src.presentation.pages.executive_dashboard import render_executive_dashboard
 from src.presentation.pages.data_detail import render_data_detail
@@ -41,7 +43,10 @@ def _source_token() -> str:
 @st.cache_data(ttl=300, max_entries=2, show_spinner="Leyendo datos horarios...")
 def _load_hourly_data(source_token: str):
     repository = _repository(source_token)
-    return repository.load_observations(Granularity.HOURLY)
+    hourly = repository.load_observations(Granularity.HOURLY)
+    if isinstance(repository, SupabaseMarketRepository):
+        return with_hourly_history(hourly)
+    return hourly
 
 
 @st.cache_data(ttl=300, max_entries=2, show_spinner="Leyendo datos quinceminutales...")

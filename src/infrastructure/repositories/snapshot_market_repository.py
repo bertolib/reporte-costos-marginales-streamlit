@@ -9,6 +9,24 @@ from src.infrastructure.repositories.supabase_market_repository import SupabaseM
 
 
 SNAPSHOT_PATH = PROJECT_ROOT / "database" / "snapshots" / "cmg_verified.csv.gz"
+HOURLY_HISTORY = SNAPSHOT_PATH.with_name("mejillones_2024_hourly.csv")
+
+
+def with_hourly_history(hourly: pd.DataFrame) -> pd.DataFrame:
+    """Include the verified hourly archive only in hourly reports."""
+    history = pd.read_csv(HOURLY_HISTORY, parse_dates=["date"])
+    # The repeated 23:00 on April 6 has two settlement hours (24 and 25).
+    timestamps = history["date"] + pd.to_timedelta(history["hour"].clip(upper=24) - 1, unit="h")
+    existing = hourly.loc[hourly["node_id"] == "cmg_mej_110", "timestamp"]
+    archive = pd.DataFrame({
+        "timestamp": timestamps, "node_id": "cmg_mej_110", "node_name": "Mejillones 110",
+        "zone": "Norte", "value": history["cmg_mej_110_usd_mwh"], "unit": "USD/MWh",
+        "granularity": Granularity.HOURLY.value, "scenario": "actual", "source": "cm_2024.xlsx",
+        "hora_origen": history["hour"].astype("Int64"),
+    })
+    result = pd.concat([archive[~timestamps.isin(existing)], hourly], ignore_index=True)
+    result.attrs.update(hourly.attrs)
+    return result
 
 
 class SnapshotMarketRepository(SupabaseMarketRepository):
