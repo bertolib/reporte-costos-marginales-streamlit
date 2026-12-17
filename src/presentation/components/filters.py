@@ -129,12 +129,17 @@ def _build_period_options(observations: pd.DataFrame) -> dict[str, tuple[pd.Time
         options[label] = (start, end)
 
     current_year = datetime.now(ZoneInfo("America/Santiago")).year
-    for year, description in ((current_year, "año actual"), (current_year - 1, "año anterior")):
-        start = pd.Timestamp(year=year, month=1, day=1)
-        year_end = pd.Timestamp(year=year, month=12, day=31)
-        if min_date <= year_end and max_date >= start:
-            end = min(max_date, year_end) if year == current_year else year_end
-            options[f"Todo {year} ({description})"] = (start, end)
+    timestamps = observations["timestamp"]
+    years = timestamps.groupby(timestamps.dt.year).agg(["min", "max"]).sort_index(ascending=False)
+    for year, first, last in years.itertuples():
+        start, end = first.normalize(), last.normalize()
+        description = "año actual" if year == current_year else None
+        if start.dayofyear != 1 or (year < current_year and (end.month, end.day) != (12, 31)):
+            first_month = MONTH_NAMES[start.month][:3].lower()
+            last_month = MONTH_NAMES[end.month][:3].lower()
+            description = f"{first_month}-{last_month}" if start.month != end.month else first_month
+        label = f"Todo {year}" + (f" ({description})" if description else "")
+        options[label] = (start, end)
 
     return options
 
