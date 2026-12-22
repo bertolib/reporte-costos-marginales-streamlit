@@ -81,13 +81,9 @@ def monthly_chart(observations: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def last_six_months_average_chart(observations: pd.DataFrame, period_end: pd.Timestamp | None = None) -> go.Figure:
-    """Return monthly average chart for the six-month window ending in the selected period."""
+def monthly_average_chart(observations: pd.DataFrame) -> go.Figure:
+    """Plot the monthly averages for the selected window."""
     data = monthly_average(observations)
-    if period_end is not None and not data.empty:
-        end_month = pd.Timestamp(period_end).to_period("M").to_timestamp()
-        first_month = end_month - pd.DateOffset(months=5)
-        data = data[(data["month"] >= first_month) & (data["month"] <= end_month)]
 
     fig = px.bar(
         data,
@@ -99,6 +95,7 @@ def last_six_months_average_chart(observations: pd.DataFrame, period_end: pd.Tim
         labels={"month": "Mes", "average_cost": report_cost_unit(observations["node_name"]), "node_name": "Barra"},
         template=PLOTLY_TEMPLATE,
     )
+    fig.update_xaxes(dtick="M1", tickformat="%b %Y")
     fig.update_traces(texttemplate="%{text:.1f}", textposition="outside", cliponaxis=False)
     show_legend = data["node_name"].nunique() > 1 if not data.empty else False
     fig.update_layout(

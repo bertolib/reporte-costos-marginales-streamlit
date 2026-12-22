@@ -12,7 +12,7 @@ from src.presentation.components.charts import (
     bess_arbitrage_chart,
     daily_trend_chart,
     hourly_profile_chart,
-    last_six_months_average_chart,
+    monthly_average_chart,
 )
 from src.presentation.components.filters import render_market_filters
 from src.presentation.components.layout import format_delta, render_kpi_grid
@@ -56,8 +56,7 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
     st.subheader("Tendencia diaria")
     st.plotly_chart(daily_trend_chart(filtered), width="stretch")
 
-    st.subheader(_last_six_months_title(filtered))
-    st.plotly_chart(last_six_months_average_chart(_build_last_six_months_scope(observations, filtered), _period_end(filtered)), width="stretch")
+    _render_monthly_average(observations, filtered)
 
     st.subheader("Perfil horario")
     st.plotly_chart(hourly_profile_chart(filtered), width="stretch")
@@ -85,10 +84,18 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
         )
 
 
-def _period_end(filtered: pd.DataFrame) -> pd.Timestamp | None:
-    if filtered.empty:
-        return None
-    return filtered["timestamp"].max()
+def _render_monthly_average(observations: pd.DataFrame, filtered: pd.DataFrame) -> None:
+    heading, selector = st.columns([3, 1], vertical_alignment="center")
+    months = selector.radio(
+        "Período del promedio mensual", [6, 12], index=0, horizontal=True,
+        format_func=lambda value: f"{value} meses", label_visibility="collapsed",
+        key="executive_average_months",
+    )
+    nodes = filtered["node_name"].dropna().unique()
+    title = f"Promedio últimos {months} meses"
+    heading.subheader(f"{title} - {nodes[0]}" if len(nodes) == 1 else title)
+    scope = _monthly_average_scope(observations, filtered, months)
+    st.plotly_chart(monthly_average_chart(scope), width="stretch")
 
 
 def _period_variation_label(filtered: pd.DataFrame) -> str:
@@ -136,22 +143,14 @@ def _month_label(month: pd.Timestamp) -> str:
     return f"{month_names[timestamp.month]}-{timestamp.strftime('%y')}"
 
 
-def _last_six_months_title(filtered: pd.DataFrame) -> str:
-    title = "Promedio ultimos 6 meses"
-    selected_nodes = filtered["node_name"].dropna().unique()
-    if len(selected_nodes) == 1:
-        return f"{title} - {selected_nodes[0]}"
-    return title
-
-
-def _build_last_six_months_scope(observations: pd.DataFrame, filtered: pd.DataFrame) -> pd.DataFrame:
-    """Keep selected bars/zones, but expand the date window to six months ending in the selected period."""
+def _monthly_average_scope(observations: pd.DataFrame, filtered: pd.DataFrame, months: int) -> pd.DataFrame:
+    """Use the selected nodes and end date, including earlier calendar months."""
     if filtered.empty:
         return filtered
 
     period_end = filtered["timestamp"].max()
     end_month = period_end.to_period("M").to_timestamp()
-    first_month = end_month - pd.DateOffset(months=5)
+    first_month = end_month - pd.DateOffset(months=months - 1)
     selected_nodes = filtered["node_name"].dropna().unique()
     selected_zones = filtered["zone"].dropna().unique()
     return observations[

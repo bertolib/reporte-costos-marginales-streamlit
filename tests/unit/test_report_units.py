@@ -5,7 +5,7 @@ from src.application.services.insight_service import InsightService
 from src.domain.units import report_cost_unit
 from src.presentation.components.charts import (
     bess_arbitrage_chart, daily_trend_chart, hourly_profile_chart,
-    last_six_months_average_chart,
+    monthly_average_chart,
 )
 
 
@@ -22,7 +22,7 @@ def test_selection_units_are_consistent_in_charts_and_insights(nodes, unit):
     ])
     original = observations.copy(deep=True)
     assert report_cost_unit(observations["node_name"]) == unit
-    for build_chart in (daily_trend_chart, hourly_profile_chart, last_six_months_average_chart):
+    for build_chart in (daily_trend_chart, hourly_profile_chart, monthly_average_chart):
         chart = build_chart(observations)
         assert chart.layout.yaxis.title.text == unit
         assert all(unit in trace.hovertemplate for trace in chart.data)
