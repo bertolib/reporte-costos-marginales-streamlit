@@ -26,7 +26,7 @@ def test_monthly_selector_defaults_to_six_and_switches_windows():
         if selector.value != months:
             selector.set_value(months).run()
         assert not app.exception
-        assert app.subheader[0].value == f"Promedio últimos {months} meses - Mejillones 110"
+        assert app.subheader[0].value == f"Promedio de los últimos {months} meses - Mejillones 110"
         trace, = json.loads(app.get("plotly_chart")[0].proto.spec)["data"]
         expected = pd.date_range(end="2022-12-01", periods=months, freq="MS")
         assert pd.DatetimeIndex(trace["x"]).equals(expected)

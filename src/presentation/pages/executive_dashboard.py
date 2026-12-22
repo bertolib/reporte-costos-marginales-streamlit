@@ -85,14 +85,14 @@ def render_executive_dashboard(observations: pd.DataFrame) -> None:
 
 
 def _render_monthly_average(observations: pd.DataFrame, filtered: pd.DataFrame) -> None:
-    heading, selector = st.columns([3, 1], vertical_alignment="center")
+    heading, selector = st.columns([7, 3], vertical_alignment="center")
     months = selector.radio(
         "Período del promedio mensual", [6, 12], index=0, horizontal=True,
         format_func=lambda value: f"{value} meses", label_visibility="collapsed",
         key="executive_average_months",
     )
     nodes = filtered["node_name"].dropna().unique()
-    title = f"Promedio últimos {months} meses"
+    title = f"Promedio de los últimos {months} meses"
     heading.subheader(f"{title} - {nodes[0]}" if len(nodes) == 1 else title)
     scope = _monthly_average_scope(observations, filtered, months)
     st.plotly_chart(monthly_average_chart(scope), width="stretch")
